@@ -14,9 +14,17 @@ const items = [
   { href: "/messages", label: "Coach", icon: MessageCircle },
 ] as const;
 
+/**
+ * The tab bar. It reads the URL to highlight the current tab, so render it
+ * inside <Suspense> with <BottomNavShell /> as the fallback: on dynamic routes
+ * the URL is only known at request time.
+ */
 export function BottomNav() {
-  const pathname = usePathname();
+  return <BottomNavShell pathname={usePathname()} />;
+}
 
+/** The tab bar with no tab highlighted until the URL is known. */
+export function BottomNavShell({ pathname = null }: { pathname?: string | null }) {
   return (
     <nav
       aria-label="Main"
@@ -24,7 +32,7 @@ export function BottomNav() {
     >
       <ul className="mx-auto grid max-w-lg grid-cols-5">
         {items.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || pathname.startsWith(`${href}/`);
+          const active = pathname !== null && (pathname === href || pathname.startsWith(`${href}/`));
           return (
             <li key={href}>
               <Link
