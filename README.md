@@ -89,6 +89,32 @@ Run the app at http://localhost:3000:
 npm run dev
 ```
 
+### Signing in locally
+
+Email sign-in sends a 6-digit code. Locally, emails are not delivered; open the Mailpit inbox that `npx supabase status` lists to read the code.
+
+Google and Apple sign-in are switched off in `supabase/config.jsonc` until you create OAuth credentials:
+
+1. Create a Google OAuth client and an Apple Services ID, with the redirect URL `<your Supabase URL>/auth/v1/callback`.
+2. Locally, set `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` and `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` (and the Apple `client_id` in the config), then set `"enabled": true` for each provider.
+3. In production, turn the providers on under Authentication → Sign In / Providers in the Supabase dashboard, and add `https://<your domain>/auth/callback` to the allowed redirect URLs.
+
+### Adding trainers
+
+New accounts are members. To make someone a trainer, have them sign in once, then run this in the SQL editor (Supabase Studio locally, or the dashboard in production):
+
+```sql
+update public.profiles set role = 'trainer'
+where id = (select id from auth.users where email = 'trainer@example.com');
+
+insert into public.trainer_profiles (profile_id, display_name, bio, specialties, certifications)
+select id, 'Alex Rivera', 'Short bio shown to members during matching.',
+       '{build-muscle,get-stronger,beginners}', '{NASM-CPT}'
+from auth.users where email = 'trainer@example.com';
+```
+
+`specialties` drives trainer matching. Use goal slugs (`build-muscle`, `lose-fat`, `get-stronger`, `mobility`, `endurance`) and `beginners`, `advanced` or `injury-recovery`. A trainer dashboard will replace this step.
+
 ### Scripts
 
 | Script | What it does |
@@ -97,6 +123,7 @@ npm run dev
 | `npm run build` | Production build |
 | `npm run lint` | Lint with ESLint |
 | `npm run typecheck` | Type-check with TypeScript |
+| `npm test` | Run unit tests (Vitest) |
 | `npm run db:start` / `db:stop` | Start or stop the local Supabase stack |
 | `npm run db:reset` | Rebuild the local database from migrations and seed data |
 | `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` from the local database |
@@ -109,19 +136,23 @@ src/
     (app)/             Signed-in app screens with the bottom tab bar
     login/             Sign-in
     manifest.ts        PWA manifest
+    intake/            Onboarding questionnaire and trainer match
+    auth/callback/     Google and Apple sign-in return here
   components/          Shared components; shadcn/ui components in components/ui
+  lib/                 Auth helpers, intake schema, trainer matching (with tests)
   lib/supabase/        Supabase clients (browser, server, proxy) and generated DB types
   proxy.ts             Refreshes the auth session and guards signed-in routes
 supabase/
   migrations/          Database schema and row-level security policies
   seed.sql             Local seed data (workout tags)
+  templates/           Auth email templates (sign-in code)
 ```
 
 ### Data model
 
 - **profiles**: one per user, with `role` (member, trainer, admin), access `tier` (free, programs, coaching) and the assigned trainer. Only admins can change role or tier.
-- **trainer_profiles**: public trainer bios used for matching.
-- **intake_responses**: the member questionnaire (goals, experience, equipment, injuries).
+- **trainer_profiles**: public trainer bios and specialties used for matching. `matchable_trainers()` lists trainers accepting members, with their member counts.
+- **intake_responses**: the member questionnaire (goals, experience, schedule, equipment, injuries, pregnancy or postpartum, health notice).
 - **workouts**, **tags**, **workout_tags**: the video library. Each workout has a `required_tier`, and videos are streamed through Mux.
 - **programs** → **program_days** (week and day, e.g. "Chest & Arms") → **program_day_workouts**.
 - **program_enrollments**, **workout_logs**: progress tracking. `current_streak()` returns the member's streak.

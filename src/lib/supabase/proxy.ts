@@ -36,6 +36,12 @@ export async function updateSession(request: NextRequest) {
   const signedIn = Boolean(data?.claims);
 
   const { pathname } = request.nextUrl;
+  if (signedIn && pathname === "/login") {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = "/today";
+    redirectUrl.search = "";
+    return NextResponse.redirect(redirectUrl);
+  }
   if (!signedIn && PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
