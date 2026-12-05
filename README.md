@@ -71,7 +71,7 @@ cd metamorphosisFitness
 npm install
 ```
 
-Start the local Supabase stack. This applies the migrations in `supabase/migrations` and loads `supabase/seed.sql`:
+Start the local Supabase stack. This applies the migrations in `supabase/migrations` and loads `supabase/seed.sql`, which adds two demo trainers (`alex.trainer@example.com`, `blair.trainer@example.com`), a dozen workouts and two programs. The seed file is for local development only; don't run it in production.
 
 ```bash
 npm run db:start
@@ -98,6 +98,10 @@ Google and Apple sign-in are switched off in `supabase/config.jsonc` until you c
 1. Create a Google OAuth client and an Apple Services ID, with the redirect URL `<your Supabase URL>/auth/v1/callback`.
 2. Locally, set `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` and `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` (and the Apple `client_id` in the config), then set `"enabled": true` for each provider.
 3. In production, turn the providers on under Authentication → Sign In / Providers in the Supabase dashboard, and add `https://<your domain>/auth/callback` to the allowed redirect URLs.
+
+### Video (Mux)
+
+Every workout video is played through Mux with a signed playback policy, so a playback ID alone can't stream a paid video: the server checks the member's plan, then signs a short-lived token. To turn playback on, create a signing key in the Mux dashboard (Settings → Signing Keys) and set `MUX_SIGNING_KEY_ID` and `MUX_SIGNING_PRIVATE_KEY`. Until a workout has a ready video, or while the keys are missing, its page shows "Video coming soon". Uploading videos comes with the trainer dashboard.
 
 ### Adding trainers
 
@@ -136,15 +140,20 @@ src/
     (app)/             Signed-in app screens with the bottom tab bar
     login/             Sign-in
     manifest.ts        PWA manifest
+    (app)/workouts/    Video library with filters, and each workout's page
+    (app)/programs/    Programs, with progress and the week-by-week plan
+    (app)/log/         Streak, calendar and workout history
     intake/            Onboarding questionnaire and trainer match
     auth/callback/     Google and Apple sign-in return here
   components/          Shared components; shadcn/ui components in components/ui
-  lib/                 Auth helpers, intake schema, trainer matching (with tests)
+  lib/                 Auth, intake, matching, library filters, program progress,
+                       calendar and Mux token helpers (with tests)
+  lib/catalog.ts       Cached public catalog: published workouts, programs, tags
   lib/supabase/        Supabase clients (browser, server, proxy) and generated DB types
   proxy.ts             Refreshes the auth session and guards signed-in routes
 supabase/
   migrations/          Database schema and row-level security policies
-  seed.sql             Local seed data (workout tags)
+  seed.sql             Local demo data (trainers, workouts, programs)
   templates/           Auth email templates (sign-in code)
 ```
 
@@ -153,9 +162,9 @@ supabase/
 - **profiles**: one per user, with `role` (member, trainer, admin), access `tier` (free, programs, coaching) and the assigned trainer. Only admins can change role or tier.
 - **trainer_profiles**: public trainer bios and specialties used for matching. `matchable_trainers()` lists trainers accepting members, with their member counts.
 - **intake_responses**: the member questionnaire (goals, experience, schedule, equipment, injuries, pregnancy or postpartum, health notice).
-- **workouts**, **tags**, **workout_tags**: the video library. Each workout has a `required_tier`, and videos are streamed through Mux.
+- **workouts**, **tags**, **workout_tags**: the video library. Each workout has a `required_tier`, and videos are streamed through Mux. The tag list ships in a migration. The app caches the published catalog for about a minute, so content changed directly in the database can take that long to appear.
 - **programs** → **program_days** (week and day, e.g. "Chest & Arms") → **program_day_workouts**.
-- **program_enrollments**, **workout_logs**: progress tracking. `current_streak()` returns the member's streak.
+- **program_enrollments**, **workout_logs**: progress tracking. Members go through a program at their own pace: a day is done once each of its workouts is logged against it, and the next session is the first day not done. `current_streak()` returns the member's streak in their time zone.
 - **conversations**, **messages**: member–trainer chat over Supabase Realtime (coaching tier).
 
 ## Roadmap
