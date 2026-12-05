@@ -2,7 +2,7 @@
 
 A mobile-friendly fitness app where two certified personal trainers publish workout videos and structured programs, and members can get personal coaching from either trainer.
 
-> **Status:** Planning / early development. Not yet ready for use.
+> **Status:** Early development. Not yet ready for use.
 
 ## Overview
 
@@ -42,27 +42,90 @@ Metamorphosis Fitness gives members a guided library of follow-along workouts an
 | Trainer | Uploads content, builds programs, coaches assigned members |
 | Admin | Manages pricing, members, content review, and settings |
 
-## Tech stack (planned)
+## Tech stack
 
 | Layer | Choice |
 | --- | --- |
-| Frontend | Mobile-first web app (installable PWA); native apps later |
-| Backend | Managed database with built-in auth and file storage |
-| Video | Hosted streaming service (Mux, Vimeo, or Cloudflare Stream) |
-| Payments | Stripe |
+| Frontend | [Next.js 16](https://nextjs.org) (App Router, Cache Components) + TypeScript, as an installable PWA |
+| UI | [Tailwind CSS 4](https://tailwindcss.com) + [shadcn/ui](https://ui.shadcn.com) components, [Lucide](https://lucide.dev) icons |
+| Backend | [Supabase](https://supabase.com): Postgres with row-level security, Auth (email, Google, Apple), Storage, Realtime for chat |
+| Video | [Mux](https://mux.com), with signed playback for paid content |
+| Email | [Resend](https://resend.com) (planned) |
+| Payments | [Stripe](https://stripe.com) (planned) |
 | Booking | Embedded calendar link (e.g. Calendly) for v1 |
-
-Specific frameworks will be confirmed when development starts.
+| Hosting | [Vercel](https://vercel.com) |
+| Native apps (later) | [Expo](https://expo.dev) (React Native), sharing the Supabase backend |
 
 ## Getting started
 
-Setup instructions will be added once the initial codebase is in place.
+### Prerequisites
+
+- Node.js 20.9 or later
+- [Docker](https://docs.docker.com/get-docker/), for the local Supabase stack
+
+### Setup
 
 ```bash
-# Clone the repository
 git clone https://github.com/Ethan-Johnson17/metamorphosisFitness.git
 cd metamorphosisFitness
+npm install
 ```
+
+Start the local Supabase stack. This applies the migrations in `supabase/migrations` and loads `supabase/seed.sql`:
+
+```bash
+npm run db:start
+```
+
+Copy the example environment file, then fill in the API URL and publishable key that `npx supabase status` prints:
+
+```bash
+cp .env.example .env.local
+```
+
+Run the app at http://localhost:3000:
+
+```bash
+npm run dev
+```
+
+### Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run build` | Production build |
+| `npm run lint` | Lint with ESLint |
+| `npm run typecheck` | Type-check with TypeScript |
+| `npm run db:start` / `db:stop` | Start or stop the local Supabase stack |
+| `npm run db:reset` | Rebuild the local database from migrations and seed data |
+| `npm run db:types` | Regenerate `src/lib/supabase/database.types.ts` from the local database |
+
+### Project layout
+
+```
+src/
+  app/                 Routes (App Router)
+    (app)/             Signed-in app screens with the bottom tab bar
+    login/             Sign-in
+    manifest.ts        PWA manifest
+  components/          Shared components; shadcn/ui components in components/ui
+  lib/supabase/        Supabase clients (browser, server, proxy) and generated DB types
+  proxy.ts             Refreshes the auth session and guards signed-in routes
+supabase/
+  migrations/          Database schema and row-level security policies
+  seed.sql             Local seed data (workout tags)
+```
+
+### Data model
+
+- **profiles**: one per user, with `role` (member, trainer, admin), access `tier` (free, programs, coaching) and the assigned trainer. Only admins can change role or tier.
+- **trainer_profiles**: public trainer bios used for matching.
+- **intake_responses**: the member questionnaire (goals, experience, equipment, injuries).
+- **workouts**, **tags**, **workout_tags**: the video library. Each workout has a `required_tier`, and videos are streamed through Mux.
+- **programs** → **program_days** (week and day, e.g. "Chest & Arms") → **program_day_workouts**.
+- **program_enrollments**, **workout_logs**: progress tracking. `current_streak()` returns the member's streak.
+- **conversations**, **messages**: member–trainer chat over Supabase Realtime (coaching tier).
 
 ## Roadmap
 

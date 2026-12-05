@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#1f6b6b"/>
+  <!-- Placeholder mark: a stylized butterfly "M" for metamorphosis -->
+  <path d="M128 360V168l64 0 64 96 64-96h64v192h-56V256l-72 104-72-104v104z" fill="#fdf7f2"/>
+  <circle cx="256" cy="132" r="20" fill="#f08a6c"/>
+</svg>
